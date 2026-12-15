@@ -104,6 +104,19 @@ describe('registry', () => {
     assert.ok(eligible.json.agents.every((a: any) => a.ad_eligible));
   });
 
+  it('rejects unknown phases and accepts valid phases with no agents', async () => {
+    const typo = await cli(['registry', 'list', '--phase', 'serach_index', '--json', ...R]);
+    assert.equal(typo.code, EXIT.usage);
+    assert.equal(typo.json.exit, EXIT.usage);
+    assert.match(typo.err, /serach_index/);
+    assert.match(typo.err, /training, search_index, user_live, agentic, unknown/);
+
+    const empty = await cli(['registry', 'list', '--phase', 'unknown', '--json', ...R]);
+    assert.equal(empty.code, EXIT.ok);
+    assert.deepEqual(empty.json.agents, []);
+    assert.match((await cli(['--help'])).out, /training\|search_index\|user_live\|agentic\|unknown/);
+  });
+
   it('fetches the published registry by default', async () => {
     const { fetch, calls } = fetchOf({ 'https://docs.crawlclick.com/crawlers.json': () => new Response(REGISTRY_JSON) });
     const r = await cli(['registry', 'show', 'gptbot'], { fetch });

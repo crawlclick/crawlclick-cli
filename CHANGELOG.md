@@ -3,6 +3,12 @@
 All notable changes to `@crawlclick/cli`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the package follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Reject unknown `registry list --phase` values with a usage error and list the valid phases (#3).
+
 ## [0.1.0] — 2026-12-13
 
 First public release, built on `@crawlclick/sdk` 0.1.0.

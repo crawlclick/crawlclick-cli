@@ -69,12 +69,14 @@ const LINKS = {
   pricing: 'https://www.crawlclick.com/pricing/',
 };
 
+const REGISTRY_PHASES = ['training', 'search_index', 'user_live', 'agentic', 'unknown'] as const;
+
 export const HELP = `crawlclick — CrawlClick integration CLI
 
 Usage: crawlclick <command> [options]
 
 Crawler registry and verification
-  registry list [--phase P] [--eligible]       List agents in the crawler registry
+  registry list [--phase P] [--eligible]       List agents (P: ${REGISTRY_PHASES.join('|')})
   registry show <id>                           Show one agent
   verify ua "<user-agent>"                     Which agent a User-Agent claims to be
   verify ip <ip> (--agent ID | --ua "<ua>")    Check an address against the vendor's published ranges
@@ -276,10 +278,13 @@ export function parseHeaderFile(text: string): { headers: Record<string, string>
 }
 
 async function cmdRegistry(io: Io, sub: string | undefined, positionals: string[], values: Values): Promise<Result> {
+  if (sub === 'list' && values.phase !== undefined && !REGISTRY_PHASES.some((phase) => phase === values.phase)) {
+    throw new UsageError(`invalid --phase ${JSON.stringify(values.phase)}; valid phases: ${REGISTRY_PHASES.join(', ')}`);
+  }
   const registry = await registryFrom(io, values.registry);
   if (sub === 'list') {
     let agents = registry.agents;
-    if (values.phase) agents = agents.filter((a) => a.phase === values.phase);
+    if (values.phase !== undefined) agents = agents.filter((a) => a.phase === values.phase);
     if (values.eligible) agents = agents.filter((a) => a.ad_eligible);
     return {
       code: EXIT.ok,
