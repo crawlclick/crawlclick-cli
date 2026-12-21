@@ -1,5 +1,8 @@
 # crawlclick CLI
 
+[![CI](https://github.com/crawlclick/crawlclick-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/crawlclick/crawlclick-cli/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/crawlclick/crawlclick-cli)](LICENSE)
+
 `crawlclick` is the command-line tool for CrawlClick integrations. Use it to identify and verify AI
 crawlers, check a publisher's edge integration, generate and test partner receipt keys, and send
 conversion postbacks. Every command prints a short human summary, or one JSON document with
@@ -119,6 +122,14 @@ npm run typecheck && npm test && npm run build
 
 Tests are hermetic: `run(argv, io)` takes its fetch, DNS resolver, clock, files and output streams
 as parameters.
+
+## Releasing
+
+1. Record changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+2. To release, rename that section to `## [X.Y.Z] - YYYY-MM-DD` and merge it.
+3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+The release workflow publishes a GitHub Release with that changelog section as its notes, and fails if the section is missing.
 
 ## License
 
