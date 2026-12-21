@@ -19,9 +19,11 @@
   },
   "files": ["dist", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md"],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/bin.js",
+    "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "tsc -p tsconfig.build.json",
+    "postbuild": "node -e \"if (process.platform !== 'win32') require('node:fs').chmodSync('dist/bin.js', 0o755)\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pretest": "rm -rf .test-build && tsc -p tsconfig.json",
+    "pretest": "node -e \"require('node:fs').rmSync('.test-build', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "test": "node --test \".test-build/test/**/*.test.js\"",
     "prepare": "npm run build"
   },

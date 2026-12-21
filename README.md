@@ -5,16 +5,26 @@ crawlers, check a publisher's edge integration, generate and test partner receip
 conversion postbacks. Every command prints a short human summary, or one JSON document with
 `--json`. Exit codes are stable, so agents and shell scripts can branch on them.
 
-It is a thin layer over [`@crawlclick/sdk`](https://github.com/crawlclick/crawlclick-js) and needs
-Node.js 22 or later.
+It is a thin layer over [`@crawlclick/sdk`](https://github.com/crawlclick/crawlclick-js).
 
 ## Install
+
+The CLI supports Windows, macOS and Linux with Node.js 22 or later. On Windows, the npm
+build scripts work with the default shell.
 
 The package is not on npm yet; publishing is pending. Until it is, install it from GitHub:
 
 ```bash
 npm install -g github:crawlclick/crawlclick-cli
 crawlclick --help
+```
+
+If a global install on Windows reports that `tsc` is not recognized during Git
+preparation, install into a local folder instead. In PowerShell:
+
+```powershell
+npm install --prefix .\crawlclick-tools github:crawlclick/crawlclick-cli
+.\crawlclick-tools\node_modules\.bin\crawlclick.cmd --help
 ```
 
 Do not run `npx crawlclick`: no package by that name on npm is ours. When `@crawlclick/cli` is

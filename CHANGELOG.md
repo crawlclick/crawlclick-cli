@@ -8,6 +8,7 @@ and the package follows [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Reject unknown `registry list --phase` values with a usage error and list the valid phases (#3).
+- Build and test the CLI on Windows without requiring Unix commands in the npm shell (#4).
 
 ## [0.1.0] — 2026-12-13
 
