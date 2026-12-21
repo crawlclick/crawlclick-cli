@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -7,6 +8,7 @@ import { jwkThumbprint, parseSignatureInput, receiptPublicKey, signatureBase, ty
 import { EXIT, parseHeaderFile, run, type Io } from '../src/cli.js';
 
 const FIXTURE = fileURLToPath(new URL('../../test/fixtures/crawlers.json', import.meta.url));
+const BIN = fileURLToPath(new URL('../src/bin.js', import.meta.url));
 const REGISTRY_JSON = readFileSync(FIXTURE, 'utf8');
 const ZERO_SEED = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const T0 = 1_800_000_000_000;
@@ -243,6 +245,23 @@ describe('verify request', () => {
     const r = await cli(['verify', 'request', '--headers', 'h.json', ...R], { files: { 'h.json': '{"User-Agent": "curl/8"}' } });
     assert.equal(r.code, EXIT.negative);
     assert.equal((await cli(['verify', 'request', ...R])).code, EXIT.usage);
+  });
+
+  it('reads the user agent from CRLF headers piped to --headers -', () => {
+    // Apple has no key directories in the local fixture, so this needs no network.
+    const r = spawnSync(process.execPath, [BIN, 'verify', 'request', '--headers', '-', '--json', ...R], {
+      encoding: 'utf8',
+      env: {},
+      input: 'Host: example.test\r\nUser-Agent: Applebot/0.1\r\n\r\n',
+      timeout: 5_000,
+      windowsHide: true,
+    });
+    assert.ifError(r.error);
+    assert.equal(r.status, EXIT.inconclusive, r.stderr || r.stdout);
+    const result = JSON.parse(r.stdout);
+    assert.equal(result.agent, 'applebot');
+    assert.equal(result.outcome, 'no-evidence');
+    assert.deepEqual(result.key_directories, []);
   });
 
   it('parses JSON and raw header files', () => {
