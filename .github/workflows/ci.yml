@@ -10,11 +10,17 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         node: [22, 24]
+        include:
+          - os: macos-latest
+            node: 22
+          - os: windows-latest
+            node: 22
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,7 +32,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Smoke test the binary
+        shell: bash
         run: |
+          if [[ "$RUNNER_OS" != "Windows" ]]; then test -x dist/bin.js; fi
           node dist/bin.js --version
           node dist/bin.js verify ua "GPTBot/1.2" --registry test/fixtures/crawlers.json --json
           CRAWLCLICK_RECEIPT_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA CRAWLCLICK_RECEIPT_KEY_ID=test \
