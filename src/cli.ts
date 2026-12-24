@@ -29,6 +29,7 @@ import {
   isValidKeyId,
   loadRanges,
   matchUserAgent,
+  normaliseHost,
   parseRegistry,
   receiptKeyFromSeed,
   receiptPublicKey,
@@ -417,6 +418,11 @@ async function cmdVerify(io: Io, sub: string | undefined, positionals: string[],
 async function cmdPublisher(io: Io, sub: string | undefined, positionals: string[], values: Values): Promise<Result> {
   if (sub !== 'check') throw new UsageError('usage: crawlclick publisher check <site> [--path /]');
   const site = need(positionals, 2, 'site');
+  try {
+    normaliseHost(site);
+  } catch {
+    throw new UsageError(`not a host or URL: ${site}`);
+  }
   try {
     const result = await integrationCheck(site, { path: values.path ?? '/', fetch: io.fetch, now: () => nowMs(io) });
     const probe = (name: string, p: typeof result.crawler) =>

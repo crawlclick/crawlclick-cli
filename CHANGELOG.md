@@ -7,6 +7,8 @@ and the package follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `publisher check` exits 2 with a clear message for an invalid site instead of 4 (#18).
+
 - Reject unknown `registry list --phase` values with a usage error and list the valid phases (#3).
 - Build and test the CLI on Windows without requiring Unix commands in the npm shell (#4).
 

@@ -291,6 +291,19 @@ describe('publisher check', () => {
     assert.equal((await cli(['publisher', 'check', site], { fetch: answer({}) })).code, EXIT.negative);
   });
 
+  it('exits 2 for an invalid site before making any probes', async () => {
+    for (const output of [[], ['--json']]) {
+      let calls = 0;
+      const r = await cli(['publisher', 'check', 'exa mple.com', ...output], {
+        fetch: async () => { calls++; throw new Error('must not probe invalid site'); },
+      });
+      assert.equal(r.code, EXIT.usage);
+      assert.equal(calls, 0);
+      assert.match(r.err, /not a host or URL: exa mple\.com/);
+      if (output.length) assert.equal(r.json.exit, EXIT.usage);
+    }
+  });
+
   it('exits 2 on an invalid path and 4 when a probe fails', async () => {
     assert.equal((await cli(['publisher', 'check', site, '--path', '//x'], { fetch: answer({}) })).code, EXIT.usage);
     const r = await cli(['publisher', 'check', site], { fetch: async () => Promise.reject(new Error('timeout')) });
