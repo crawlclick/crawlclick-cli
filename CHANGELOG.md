@@ -7,6 +7,7 @@ and the package follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `conversion send` checks the click id locally (exit 2 if malformed) and accepts a landing URL with `cc_click` (#17).
 - `publisher check` exits 2 with a clear message for an invalid site instead of 4 (#18).
 
 - Reject unknown `registry list --phase` values with a usage error and list the valid phases (#3).
