@@ -391,6 +391,41 @@ describe('conversion send', () => {
   const URL_ = 'https://api.crawlclick.com/v1/conversions';
   const CLICK = '3f9a0c4e1b7d42a8966e05c3d1f8ab27';
 
+  it('rejects malformed click ids locally, even without configuration', async () => {
+    const { fetch, calls } = fetchOf({});
+    for (const input of ['abc', CLICK.slice(1), CLICK + '"', 'https://?', '?cc_click=abc']) {
+      const r = await cli(['conversion', 'send', input, '--json'], { env, fetch });
+      assert.equal(r.code, EXIT.usage, input);
+      assert.equal(r.json.exit, EXIT.usage);
+      assert.equal(r.json.error, 'not a cc_click value: expected 32 hexadecimal characters');
+    }
+    const unconfigured = await cli(['conversion', 'send', 'abc', '--json'], { fetch });
+    assert.equal(unconfigured.code, EXIT.usage);
+    assert.equal(calls.length, 0);
+  });
+
+  it('trims click ids and captures them from landing URLs or query strings', async () => {
+    const { fetch, calls } = fetchOf({ [URL_]: json(202, { status: 'accepted' }) });
+    const inputs = [
+      ' ' + CLICK + ' ',
+      'https://shop.example/?cc_click=' + CLICK,
+      '/shop?cc_click=' + CLICK + '#top',
+      '?cc_click=' + CLICK,
+      'cc_click=' + CLICK,
+    ];
+    for (const input of inputs) {
+      const r = await cli(['conversion', 'send', input, '--json'], { env, fetch });
+      assert.equal(r.code, EXIT.ok, input);
+      assert.deepEqual(r.json, { click_id: CLICK, status: 'accepted' });
+    }
+    assert.equal(calls.length, inputs.length);
+    for (const call of calls) {
+      assert.equal(call.url, URL_);
+      assert.deepEqual(JSON.parse(call.init?.body as string), { click_id: CLICK });
+    }
+    assert.match((await cli(['--help'])).out, /landing URL/);
+  });
+
   it('maps statuses to exit codes', async () => {
     const { fetch, calls } = fetchOf({
       [URL_]: [json(202, { status: 'pending' }), json(404, { status: 'unknown_click' }), json(404, { error: 'not enabled', code: 'not_found' })],
