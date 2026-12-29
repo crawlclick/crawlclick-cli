@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { jwkThumbprint, parseSignatureInput, receiptPublicKey, signatureBase, type DnsResolver, type FetchLike } from '@crawlclick/sdk';
-import { EXIT, parseHeaderFile, run, type Io } from '../src/cli.js';
+import { EXIT, parseHeaderFile, proxyAwareFetch, run, type Io } from '../src/cli.js';
 
 const FIXTURE = fileURLToPath(new URL('../../test/fixtures/crawlers.json', import.meta.url));
 const BIN = fileURLToPath(new URL('../src/bin.js', import.meta.url));
@@ -409,5 +409,50 @@ describe('conversion send', () => {
     assert.equal(r.code, EXIT.failed);
     assert.match(r.err, /not delivered after 5 attempts/);
     assert.equal((await cli(['conversion', 'send', CLICK])).code, EXIT.failed);
+  });
+});
+
+
+describe('proxy environment', () => {
+  it('uses a proxy dispatcher when HTTPS_PROXY is set in the injected env, and plain fetch otherwise', async () => {
+    const seen: (RequestInit & { dispatcher?: unknown })[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      seen.push(init ?? {});
+      return new Response(REGISTRY_JSON, { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      const proxied = proxyAwareFetch({ HTTPS_PROXY: 'http://proxy.example:8080', NO_PROXY: 'localhost' });
+      await proxied('https://docs.crawlclick.com/crawlers.json');
+      assert.ok(seen[0]?.dispatcher, 'expected an undici dispatcher when HTTPS_PROXY is set');
+
+      const direct = proxyAwareFetch({});
+      await direct('https://docs.crawlclick.com/crawlers.json');
+      assert.equal(seen[1]?.dispatcher, undefined, 'no dispatcher without proxy variables');
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it('registry fetch goes through the proxy-aware default fetch', async () => {
+    const seen: (RequestInit & { dispatcher?: unknown })[] = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      seen.push(init ?? {});
+      return new Response(REGISTRY_JSON, { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      let out = '';
+      const code = await run(['registry', 'list', '--json'], {
+        stdout: (s) => (out += s),
+        stderr: () => {},
+        env: { HTTPS_PROXY: 'http://proxy.example:8080' },
+        readFile: () => { throw new Error('no files'); },
+      });
+      assert.equal(code, EXIT.ok, out);
+      assert.ok(seen[0]?.dispatcher, 'expected the registry request to carry a proxy dispatcher');
+    } finally {
+      globalThis.fetch = original;
+    }
   });
 });

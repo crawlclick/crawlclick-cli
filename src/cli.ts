@@ -11,6 +11,7 @@
  * `run` takes its I/O as a parameter, so the whole CLI is tested without a network or a terminal.
  */
 import { readFileSync } from 'node:fs';
+import { EnvHttpProxyAgent } from 'undici';
 import { parseArgs } from 'node:util';
 import {
   ConversionNotDeliveredError,
@@ -172,8 +173,29 @@ function nowMs(io: Io): number {
   return io.clock ? io.clock.now() : Date.now();
 }
 
+const proxyFetchCache = new WeakMap<object, FetchLike>();
+
+/**
+ * The default fetch, honouring HTTP_PROXY/HTTPS_PROXY/NO_PROXY (either case) from `env`.
+ * Node's global fetch ignores those variables, so when one is set the request goes through
+ * undici's EnvHttpProxyAgent as its dispatcher; without them the plain global fetch is
+ * returned unchanged. An injected fetch (tests) is never wrapped.
+ */
+export function proxyAwareFetch(env: Record<string, string | undefined>): FetchLike {
+  const httpProxy = env.HTTP_PROXY ?? env.http_proxy;
+  const httpsProxy = env.HTTPS_PROXY ?? env.https_proxy;
+  if (!httpProxy && !httpsProxy) return globalThis.fetch.bind(globalThis);
+  let cached = proxyFetchCache.get(env);
+  if (!cached) {
+    const agent = new EnvHttpProxyAgent({ httpProxy, httpsProxy, noProxy: env.NO_PROXY ?? env.no_proxy });
+    cached = (url, init) => globalThis.fetch(url, { ...init, dispatcher: agent } as unknown as RequestInit);
+    proxyFetchCache.set(env, cached);
+  }
+  return cached;
+}
+
 function fetchOf(io: Io): FetchLike {
-  return io.fetch ?? globalThis.fetch.bind(globalThis);
+  return io.fetch ?? proxyAwareFetch(io.env);
 }
 
 function integer(value: string | undefined, name: string): number | undefined {
@@ -323,7 +345,7 @@ async function cmdVerify(io: Io, sub: string | undefined, positionals: string[],
     const errors: string[] = [];
     const state = await loadRanges(
       { last_reviewed: registry.last_reviewed, agents: [agent] },
-      { fetch: io.fetch, onError: (url, e) => errors.push(`${url}: ${e.message}`) },
+      { fetch: fetchOf(io), onError: (url, e) => errors.push(`${url}: ${e.message}`) },
     );
     const result = checkAgentIp(state, agent, ip);
     const code = result === 'ip_range' ? EXIT.ok : result === 'refuted' ? EXIT.negative : EXIT.inconclusive;
@@ -424,7 +446,7 @@ async function cmdPublisher(io: Io, sub: string | undefined, positionals: string
     throw new UsageError(`not a host or URL: ${site}`);
   }
   try {
-    const result = await integrationCheck(site, { path: values.path ?? '/', fetch: io.fetch, now: () => nowMs(io) });
+    const result = await integrationCheck(site, { path: values.path ?? '/', fetch: fetchOf(io), now: () => nowMs(io) });
     const probe = (name: string, p: typeof result.crawler) =>
       `  ${name.padEnd(8)} status ${p.status}  routed ${p.crawlclick_routed}  cache_safe ${p.cache_safe}`;
     return {
@@ -483,7 +505,7 @@ async function cmdPartner(io: Io, sub: string | undefined, positionals: string[]
     try {
       client = PartnerClient.fromEnv(
         {
-          fetch: io.fetch,
+          fetch: fetchOf(io),
           clock: io.clock,
           decideTimeoutMs: integer(values['timeout-ms'], 'timeout-ms') ?? 2_000,
           onServeLog: (e) => {
@@ -539,7 +561,7 @@ async function cmdConversion(io: Io, sub: string | undefined, positionals: strin
   const clickId = need(positionals, 2, 'click_id');
   let client: ConversionsClient;
   try {
-    client = ConversionsClient.fromEnv({ fetch: io.fetch, clock: io.clock, baseUrl: values['base-url'] }, io.env);
+    client = ConversionsClient.fromEnv({ fetch: fetchOf(io), clock: io.clock, baseUrl: values['base-url'] }, io.env);
   } catch (error) {
     throw new Failure(message(error));
   }
