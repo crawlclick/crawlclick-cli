@@ -28,7 +28,8 @@
     "prepare": "npm run build"
   },
   "dependencies": {
-    "@crawlclick/sdk": "github:crawlclick/crawlclick-js"
+    "@crawlclick/sdk": "github:crawlclick/crawlclick-js",
+    "undici": "^7.16.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

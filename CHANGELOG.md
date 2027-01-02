@@ -5,6 +5,10 @@ and the package follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Outbound requests honour `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`; README documents proxies and `NODE_EXTRA_CA_CERTS` (#6).
+
 ### Fixed
 
 - `publisher check` exits 2 with a clear message for an invalid site instead of 4 (#18).

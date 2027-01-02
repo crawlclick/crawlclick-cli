@@ -117,6 +117,17 @@ the [status page](https://docs.crawlclick.com/start/status/). `partner decide` r
 decision once it is: a fill counts toward your daily cap, and you should confirm only placements
 you actually showed, with their disclosure.
 
+## Proxies and private CAs
+
+The CLI's outbound requests (registry, vendor IP ranges, key directories, and the partner and
+conversion APIs) honour the standard proxy variables: set `HTTPS_PROXY` and/or `HTTP_PROXY`
+(lowercase `https_proxy`/`http_proxy` also work) and requests go through that proxy, with
+`NO_PROXY` listing hosts that bypass it. With none of them set, requests go direct as before.
+
+For a corporate CA that Node does not trust by default, point `NODE_EXTRA_CA_CERTS` at the CA
+bundle before starting the CLI, e.g. `NODE_EXTRA_CA_CERTS=/path/to/corp-ca.pem crawlclick ...`.
+Node reads it at startup, so it cannot be set from inside a running process.
+
 ## Development
 
 `@crawlclick/sdk` is a GitHub dependency (`github:crawlclick/crawlclick-js`) until it is on npm. To
