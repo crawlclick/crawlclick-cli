@@ -22,11 +22,13 @@ import {
   PartnerClient,
   REGISTRY_URL,
   addKeyDirectory,
+  captureClickId,
   checkAgentIp,
   claimedAgent,
   findAgent,
   generateReceiptKey,
   integrationCheck,
+  isClickId,
   isValidKeyId,
   loadRanges,
   matchUserAgent,
@@ -101,6 +103,7 @@ Partners (decision API; CRAWLCLICK_DECISION_URL, CRAWLCLICK_PARTNER_KEY,
 
 Advertisers (CRAWLCLICK_CONVERSION_KEY)
   conversion send <click_id>                   Report a conversion for a cc_click id
+                                               Also accepts a landing URL or cc_click query string
 
 Other
   docs                                         Documentation links, llms.txt and the registry
@@ -558,7 +561,17 @@ async function cmdPartner(io: Io, sub: string | undefined, positionals: string[]
 
 async function cmdConversion(io: Io, sub: string | undefined, positionals: string[], values: Values): Promise<Result> {
   if (sub !== 'send') throw new UsageError('usage: crawlclick conversion send <click_id>');
-  const clickId = need(positionals, 2, 'click_id');
+  const input = need(positionals, 2, 'click_id').trim();
+  let clickId: string | null = input;
+  if (!isClickId(input)) {
+    try {
+      clickId = captureClickId(input);
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      clickId = null;
+    }
+  }
+  if (clickId === null) throw new UsageError('not a cc_click value: expected 32 hexadecimal characters');
   let client: ConversionsClient;
   try {
     client = ConversionsClient.fromEnv({ fetch: fetchOf(io), clock: io.clock, baseUrl: values['base-url'] }, io.env);
